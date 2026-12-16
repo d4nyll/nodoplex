@@ -411,10 +411,10 @@ A Node in a change doesn't hold its Edges.
 
 Nodoplex records no Change Entry for a write that changes only untracked Fields, or for a watch or unwatch request. So the Node after one change to it can differ from the Node before the next change to it.
 
-By default, Nodoplex limits the number and the total size of the Change Entries that it keeps:
+By default, Nodoplex deletes old Change Entries:
 
-- The server configuration holds a limit on the number of Change Entries, and a limit on their total size. The 2 limits apply to the Change Entries of all Products together.
-- When the Change Entries reach either limit, Nodoplex deletes the oldest Change Entries
+- The server configuration holds a target for the number of Change Entries, and a target for their total size. The 2 targets apply to the Change Entries of all Products together.
+- When the Change Entries go above either target, Nodoplex deletes the oldest Change Entries until they're within both targets. Nodoplex can do this some time after the write that took them above the target.
 - The server configuration has a setting that turns these deletions off. When the deletions are off, Nodoplex keeps every Change Entry until it deletes the Changefeed of a deleted Product.
 
 ## Node versions
