@@ -1,0 +1,33 @@
+#!/bin/sh
+# Writes docker-compose.override.yaml when a checkout has none, e.g. after
+# `git worktree add`. The volume names end with the branch, and Docker picks
+# free host ports, so the stacks of several worktrees share no data or ports.
+# To turn this hook on, run `git config core.hooksPath .githooks` once per clone.
+[ -e docker-compose.override.yaml ] && exit 0
+ref=$(git rev-parse --abbrev-ref HEAD)
+[ "$ref" = HEAD ] && ref=$(git rev-parse --short HEAD)
+# A volume name can hold only letters, digits, "_", "." and "-"
+suffix=$(printf %s "$ref" | tr -c 'A-Za-z0-9_.-' '-')
+cat > docker-compose.override.yaml <<EOF
+# The Docker Compose settings of this checkout. Git ignores this file.
+# The volume names end with the branch, and Docker picks free host ports:
+# \`docker compose port api 8080\` gives the host port of the API.
+services:
+  api:
+    ports: !override
+      - "8080"
+  neo4j:
+    ports: !override
+      - "7474"
+      - "7687"
+  postgres:
+    ports: !override
+      - "5432"
+
+volumes:
+  neo4j_data:
+    name: nodoplex_neo4j_data__$suffix
+  pg_data:
+    name: nodoplex_pg_data__$suffix
+EOF
+echo "post-checkout: wrote docker-compose.override.yaml (volumes nodoplex_*_data__$suffix)"

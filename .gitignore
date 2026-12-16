@@ -12,6 +12,9 @@ vendor/
 # Environment
 .env
 
+# The Docker Compose settings of each checkout and worktree
+docker-compose.override.yaml
+
 # IDE
 .idea/
 .vscode/

@@ -42,6 +42,10 @@ services:
     volumes:
       - pg_data:/var/lib/postgresql
 
+# The docker-compose.override.yaml of a checkout can give other names (see
+# .githooks/post-checkout), and so can these variables.
 volumes:
   neo4j_data:
+    name: ${NODOPLEX_NEO4J_VOLUME:-nodoplex_neo4j_data}
   pg_data:
+    name: ${NODOPLEX_PG_VOLUME:-nodoplex_pg_data}

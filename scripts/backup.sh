@@ -15,7 +15,8 @@ mkdir -p "$dir"
 docker compose exec -T postgres pg_dump -U nodoplex -Fc nodoplex > "$dir/postgres.dump"
 
 # APOC writes every Node, Edge, index, and constraint as Cypher statements
-curl -sf -u neo4j:changeme -H 'Content-Type: application/json' http://localhost:7474/db/neo4j/tx/commit \
+# The host port of this stack's Neo4j, which docker-compose.override.yaml can change
+curl -sf -u neo4j:changeme -H 'Content-Type: application/json' "http://$(docker compose port neo4j 7474)/db/neo4j/tx/commit" \
   -d '{"statements":[{"statement":"CALL apoc.export.cypher.all(null, {stream: true, format: \"plain\"}) YIELD cypherStatements RETURN cypherStatements"}]}' \
   | jq -je 'if .errors != [] then error(.errors | tostring) else .results[0].data[].row[0] end' > "$dir/neo4j.cypher"
 

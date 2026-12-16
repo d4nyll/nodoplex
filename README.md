@@ -30,6 +30,14 @@ docker compose up -d --build
 
 This starts the API (http://localhost:8080), Neo4j (bolt://localhost:7687, browser at http://localhost:7474), and PostgreSQL (localhost:5432). The API tries to start again every 2 s until Neo4j and PostgreSQL accept connections.
 
+The data is in the Docker volumes `nodoplex_neo4j_data` and `nodoplex_pg_data`. To run the stacks of several worktrees at the same time, turn on the hook in [`.githooks/`](.githooks/) once per clone:
+
+```bash
+git config core.hooksPath .githooks
+```
+
+Then each checkout without a `docker-compose.override.yaml` gets one, e.g. after `git worktree add`. In it, the volume names end with the branch (e.g. `nodoplex_pg_data__feat-search`), and Docker picks free host ports. `docker compose port api 8080` gives the host port of the API. Docker Compose merges `docker-compose.override.yaml` into `docker-compose.yaml` when you run `docker compose` in that folder. Git ignores the file, so each checkout keeps its own.
+
 To run the server outside Docker, against the databases of the stack:
 
 ```bash
@@ -130,7 +138,9 @@ The integration tests run against Neo4j and PostgreSQL. Each test uses its own P
 ```bash
 docker compose up -d neo4j postgres
 docker compose stop api
-NODOPLEX_INTEGRATION=1 go test ./... -count=1
+NODOPLEX_INTEGRATION=1 NEO4J_URI="bolt://$(docker compose port neo4j 7687)" \
+  POSTGRES_URL="postgres://nodoplex:changeme@$(docker compose port postgres 5432)/nodoplex?sslmode=disable" \
+  go test ./... -count=1
 ```
 
 The [`bruno/`](bruno/) directory holds a [Bruno](https://www.usebruno.com/) collection of the operations.
