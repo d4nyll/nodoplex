@@ -15,14 +15,14 @@ cat > docker-compose.override.yaml <<EOF
 services:
   api:
     ports: !override
-      - "8080"
+      - "127.0.0.1::8080"
   neo4j:
     ports: !override
-      - "7474"
-      - "7687"
+      - "127.0.0.1::7474"
+      - "127.0.0.1::7687"
   postgres:
     ports: !override
-      - "5432"
+      - "127.0.0.1::5432"
 
 volumes:
   neo4j_data:

@@ -28,7 +28,7 @@ Prerequisites: Go 1.27+, Docker with Docker Compose.
 docker compose up -d --build
 ```
 
-This starts the API (http://localhost:8080), Neo4j (bolt://localhost:7687, browser at http://localhost:7474), and PostgreSQL (localhost:5432). The API tries to start again every 2 s until Neo4j and PostgreSQL accept connections.
+This starts the API (http://localhost:8080), Neo4j (bolt://localhost:7687, browser at http://localhost:7474), and PostgreSQL (localhost:5432). Only this machine can connect to these ports. The API tries to start again every 2 s until Neo4j and PostgreSQL accept connections.
 
 The data is in the Docker volumes `nodoplex_neo4j_data` and `nodoplex_pg_data`. To run the stacks of several worktrees at the same time, turn on the hook in [`.githooks/`](.githooks/) once per clone:
 
