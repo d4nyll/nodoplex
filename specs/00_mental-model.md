@@ -6,7 +6,7 @@
 > - error handling
 > - data schemas (including errors)
 >
-> An extended specification extends the base specification with the rules specific to one technology stack (e.g. [HTTP and JSON](02_extended-specification.md)).
+> An extended specification extends the base specification with the rules specific to one technology stack (e.g. HTTP and JSON).
 
 Nodoplex is a server that records details about work on a product, whether that's past work, in-progress work, or work planned for the future.
 

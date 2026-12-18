@@ -1,6 +1,6 @@
 # Base Specification
 
-Read the [mental model](00_mental-model.md) first. This document is a base specification, so don't implement it directly. Write a specification that extends it for a specific technology stack (e.g. [HTTP, JSON, server-sent events, and storage](02_extended-specification.md)). Then build the implementation against that extended specification. Anything that this document doesn't specify, constrain, or require is left to the implementation.
+Read the [mental model](00_mental-model.md) first. This document is a base specification, so don't implement it directly. Write a specification that extends it for a specific technology stack (e.g. HTTP, JSON, server-sent events, and storage). Then build the implementation against that extended specification. Anything that this document doesn't specify, constrain, or require is left to the implementation.
 
 ## Conventions
 

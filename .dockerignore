@@ -1,6 +1,0 @@
-.git
-bin
-architecture/node_modules
-architecture/dist
-docker-compose.override.yaml
-.env

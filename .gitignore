@@ -1,20 +1,3 @@
-# Binaries
-bin/
-*.exe
-*.exe~
-*.dll
-*.so
-*.dylib
-
-# Go
-vendor/
-
-# Environment
-.env
-
-# The Docker Compose settings of each checkout and worktree
-docker-compose.override.yaml
-
 # IDE
 .idea/
 .vscode/
@@ -25,6 +8,3 @@ docker-compose.override.yaml
 # OS
 .DS_Store
 Thumbs.db
-
-# Generated (can be regenerated with `make generate`)
-internal/api/generated.go
