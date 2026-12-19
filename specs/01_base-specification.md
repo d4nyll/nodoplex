@@ -94,11 +94,14 @@ A value of schema type `Fields` holds the values of a set of Fields of one Node,
 
 An `Output` represents a result of the work that a Node represents (e.g. a Git branch, a Slack message).
 
-| Member       | Schema type | Required | Comments                                                       |
-| ------------ | ----------- | -------- | -------------------------------------------------------------- |
-| `outputType` | string      | yes      | at least 1 character. The kind of result (e.g. `git_branch`)   |
-| `title`      | string      | no       | at least 1 character                                           |
-| `payload`    | object      | no       | the details of the result                                      |
+| Member       | Schema type | Required | Comments                                                                                     |
+| ------------ | ----------- | -------- | -------------------------------------------------------------------------------------------- |
+| `id`         | uuid        | no       | the ID of the Output (N7). An input gives it only to keep an Output that the Node holds (N8) |
+| `outputType` | string      | yes      | at least 1 character. The kind of result (e.g. `git_branch`)                                 |
+| `title`      | string      | no       | at least 1 character                                                                         |
+| `payload`    | object      | no       | the details of the result                                                                    |
+
+In an output, an Output must carry `id`, each other member that has a value, and no other member.
 
 ### Node
 
@@ -264,6 +267,10 @@ N4. The server must refuse an input that names a Field that neither this documen
 N5. An extended specification may define more Fields. For each Field that it defines, it must give the properties that each column of the Fields table gives. It must not define a Field with the name of a Field that this document defines for the same Type. If the server sets the Field, the extended specification must define when the server sets it, and to which value.
 
 N6. The server must return each value of schema type object as a value that is the same as the value that the input gave.
+
+N7. The server must give each new Output an `id` that is unique among all the Outputs that the server held at any time, in every Product. An Output in an input is new if it has no `id`.
+
+N8. When an input sets the `outputs` Field of a Node, each Output of the input that has an `id` replaces the Output of the Node that has that `id`. The server must not change the `id` of an Output. The Node no longer holds an Output whose `id` the input doesn't give.
 
 ### Edges
 
@@ -539,6 +546,8 @@ To **check the Fields** of an input for a Type, the server must run these steps:
 3. If `fields` gives a Field a value outside the schema type or the range of that Field, refuse with `invalid_request`
 4. If `fields` gives no value to a required Field, refuse with `invalid_request`
 5. If the operation creates a Node, and `fields` doesn't name a required Field that the client sets, and the Comments column gives no value for that case, refuse with `invalid_request`
+6. If 2 Outputs in `outputs` have the same `id`, refuse with `invalid_request`
+7. If the operation creates a Node, and an Output in `outputs` has an `id`, refuse with `invalid_request`. A new Node holds no Outputs (N8)
 
 To **complete a write**, the server must run these steps on the state that the earlier steps of the operation made:
 
@@ -569,7 +578,7 @@ Steps:
 1. Check the Fields of the input for the Type `product`
 2. If a Product that exists, or a deleted Product, has the slug, refuse with `slug_taken`
 3. Atomically:
-   1. Create a Node with a new `id`, the `type` `product`, the Fields of the input, no watchers, and no archived mark. Set its `product` Field and its `slug` Field to the slug. Set each Field that the input doesn't name to the value that the Comments column of the Fields table gives, if the column gives one
+   1. Create a Node with a new `id`, the `type` `product`, the Fields of the input, no watchers, and no archived mark. Set its `product` Field and its `slug` Field to the slug. Set each Field that the input doesn't name to the value that the Comments column of the Fields table gives, if the column gives one. Give each Output a new `id` (N7)
    2. Create the Changefeed of the Product, with a latest Change ID of 0
    3. Complete the write. The Change Entry that it records has the Change ID 1, and holds the creation of the Product Node
 4. Return the Node
@@ -616,7 +625,7 @@ Steps:
    1. If no Node in the Product has the `id`, refuse with `invalid_reference`
    2. If that Node doesn't have the Parent Type of the value of `type`, refuse with `invalid_reference`
 6. Atomically:
-   1. Create a Node with a new `id`, the value of `type`, the Fields of the input, no watchers, and no archived mark. Set its `product` Field to the slug. Set each Field that the input doesn't name to the value that the Comments column of the Fields table gives, if the column gives one
+   1. Create a Node with a new `id`, the value of `type`, the Fields of the input, no watchers, and no archived mark. Set its `product` Field to the slug. Set each Field that the input doesn't name to the value that the Comments column of the Fields table gives, if the column gives one. Give each Output a new `id` (N7)
    2. For each value of `parents`, create a Hierarchical Edge with a new `id`, from the new Node to the Parent. Give it the `priority` of the value, or the priority that G7 gives if the value has no `priority`
    3. Complete the write
 7. Return the Node
@@ -737,10 +746,11 @@ Steps:
 3. If `fields` names a tracked Field, and the input doesn't give `version`, refuse with `invalid_request`
 4. If the input gives `version`, and the version of the Node isn't the value of `version`, refuse with `version_conflict`
 5. If `fields` names `status`, and the Node isn't a leaf, refuse with `status_is_derived`
-6. Atomically:
-   1. For each Field that `fields` names, set the Field of the Node to the value that `fields` gives, or remove the value of the Field if `fields` gives no value. Leave each other Field as it was
+6. If an Output in `outputs` has an `id` that no Output of the Node has, refuse with `invalid_reference`
+7. Atomically:
+   1. For each Field that `fields` names, set the Field of the Node to the value that `fields` gives, or remove the value of the Field if `fields` gives no value. Leave each other Field as it was. Give each new Output a new `id` (N7), and keep the `id` of each other Output (N8)
    2. Complete the write
-7. Return the Node
+8. Return the Node
 
 #### `ArchiveNode`
 
@@ -1063,7 +1073,7 @@ The table below gives each refusal that a check before step 1, a rule, or an ope
 | `invalid_request`        | every operation                                                                                   | the request fails a check before step 1, or a step that names this code                                       |
 | `not_found`              | every operation except `ListProducts` and `CreateProduct`, and an open subscription               | the Product, the Node, or the Edge that the request names doesn't exist, or the read leaves it out because it is archived (A4) |
 | `slug_taken`             | `CreateProduct`                                                                                   | a Product that exists, or a deleted Product, has the slug (P3)                                                |
-| `invalid_reference`      | `CreateNode`, `CreateEdge`                                                                        | an `id` in the input is the `id` of no Node in the Product, or of a Node whose Type G2 forbids                |
+| `invalid_reference`      | `CreateNode`, `UpdateNode`, `CreateEdge`                                                          | an `id` in the input is the `id` of no Node in the Product, or of a Node whose Type G2 forbids, or an Output `id` in the input of `UpdateNode` is the `id` of no Output of the Node |
 | `already_connected`      | `CreateEdge`                                                                                      | an Edge already connects the 2 Nodes (G5)                                                                     |
 | `cycle`                  | `CreateEdge`                                                                                      | the new Edge would form a cycle (Y1, Y2)                                                                      |
 | `parent_required`        | `DeleteEdge`                                                                                      | the Hierarchical Edge is the only Hierarchical Edge that points from its Tail Node (G3)                       |

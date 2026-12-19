@@ -62,7 +62,7 @@ Every Type has these tracked Fields:
 
 - `title`, which is required
 - `description`, which is optional
-- `outputs`, which holds a list of **Outputs**. The list can be empty. An Output represents a result of the work that the Node represents (e.g. a Git branch, a Slack message). To add an Output to a Node, a client updates the `outputs` Field of the Node.
+- `outputs`, which holds a list of **Outputs**. The list can be empty. An Output represents a result of the work that the Node represents (e.g. a Git branch, a Slack message). To add an Output to a Node, a client updates the `outputs` Field of the Node. Nodoplex gives each new Output an ID. To keep an Output, the update gives that Output with its ID. The update removes each Output that it doesn't give.
 - `status`, which holds the progress of the work
 - `assignee`, which holds the user ID of one user, or no user ID
 
