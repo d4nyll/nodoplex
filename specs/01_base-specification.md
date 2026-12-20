@@ -114,6 +114,7 @@ In an output, an Output must carry `id`, each other member that has a value, and
 | `watchers`     | `UserId`[]   | the user ID of each watcher of the Node, one time each, in code point order. The list can be empty       |
 | `archivedMark` | boolean      | `true` if the Node carries the archived mark (A1)                                                         |
 | `archived`     | boolean      | `true` if the Node is archived (A2)                                                                       |
+| `locked`       | boolean      | `true` if the Node is locked (L1)                                                                         |
 
 In an output, a Node must carry each member of the table above. A Node doesn't hold its Edges.
 
@@ -349,6 +350,20 @@ T5. A leaf must keep its status until a client sets a new status. Thus a Node th
 
 T6. The server must refuse with `done_leaf_blocked` a write after which a leaf whose status is `done` is blocked. This applies to each leaf in the Product, archived or not, and however many Edges away from the Nodes that the write changes.
 
+### Locking
+
+L1. Each Node is **locked** or isn't. `LockNode` locks a Node. No operation unlocks a Node. A new Node isn't locked. A client can lock a Node of any Type.
+
+L2. Each locked Node must meet each of these conditions:
+
+   - its status is `done`
+   - each of its Children is locked
+   - each of its Prerequisites is locked
+
+   A Child or a Prerequisite counts whether it is archived or not. Thus each descendant of a locked Node is locked.
+
+L3. The server must refuse with `lock_violation` a write after which a locked Node doesn't meet L2. This applies to `LockNode` and to each other write, and to each locked Node in the Product, however many Edges away from the Nodes that the write changes.
+
 ### Available work
 
 W1. A Node is **available** if each of these is true:
@@ -374,7 +389,7 @@ V1. The **version** of a Node is the Change ID of the newest Change Entry that h
 
 V2. A request to each of these operations must give the version of a Node that the client last read:
 
-   - `UpdateNode`, `ArchiveNode`, `UnarchiveNode`, and `DeleteNode`: the version of the Node of the request
+   - `UpdateNode`, `ArchiveNode`, `UnarchiveNode`, `LockNode`, and `DeleteNode`: the version of the Node of the request
    - `CreateEdge`, `UpdateEdge`, and `DeleteEdge`: the version of the Tail Node of the Edge
 
    An `UpdateNode` request that names only untracked Fields doesn't have to give a version.
@@ -394,6 +409,7 @@ C3. The **state** of a Node is made of these values:
    - its tracked Fields
    - whether it carries the archived mark
    - whether it is archived
+   - whether it is locked
    - the Edges that point from it, with their priorities
 
    The state of an Edge is its priority.
@@ -482,7 +498,7 @@ M1. The server must read each setting of the table below from its environment va
 These operations are the **writes**:
 
 - `CreateProduct`
-- `CreateNode`, `UpdateNode`, `ArchiveNode`, `UnarchiveNode`, `DeleteNode`, `WatchNode`, and `UnwatchNode`
+- `CreateNode`, `UpdateNode`, `ArchiveNode`, `UnarchiveNode`, `LockNode`, `DeleteNode`, `WatchNode`, and `UnwatchNode`
 - `CreateEdge`, `UpdateEdge`, and `DeleteEdge`
 
 These operations are the **reads**:
@@ -554,7 +570,8 @@ To **complete a write**, the server must run these steps on the state that the e
 1. Compute the value of `archived` of each Node, as A2 gives
 2. Compute the status of each Node that isn't a leaf, as T3 gives. Leave the status of each leaf as the earlier steps of the operation left it (T5)
 3. If a leaf whose status is `done` is blocked, refuse with `done_leaf_blocked` (T6)
-4. If C4 gives that the write records a Change Entry:
+4. If a locked Node doesn't meet L2, refuse with `lock_violation` (L3)
+5. If C4 gives that the write records a Change Entry:
    1. Take the latest Change ID of the Product, plus 1, as the new Change ID. Store it as the latest Change ID of the Product
    2. Set the `version` of each Node that the write creates, or whose state the write changes, to the new Change ID
    3. Record a Change Entry with the new Change ID as `changeId`, the time that C7 gives as `time`, the user ID of the request as `userId`, and the changes that C5 gives as `changes`
@@ -578,7 +595,7 @@ Steps:
 1. Check the Fields of the input for the Type `product`
 2. If a Product that exists, or a deleted Product, has the slug, refuse with `slug_taken`
 3. Atomically:
-   1. Create a Node with a new `id`, the `type` `product`, the Fields of the input, no watchers, and no archived mark. Set its `product` Field and its `slug` Field to the slug. Set each Field that the input doesn't name to the value that the Comments column of the Fields table gives, if the column gives one. Give each Output a new `id` (N7)
+   1. Create a Node with a new `id`, the `type` `product`, the Fields of the input, no watchers, no archived mark, and no lock. Set its `product` Field and its `slug` Field to the slug. Set each Field that the input doesn't name to the value that the Comments column of the Fields table gives, if the column gives one. Give each Output a new `id` (N7)
    2. Create the Changefeed of the Product, with a latest Change ID of 0
    3. Complete the write. The Change Entry that it records has the Change ID 1, and holds the creation of the Product Node
 4. Return the Node
@@ -601,7 +618,7 @@ Steps:
 
 ### Nodes
 
-`CreateNode`, `GetNode`, `ListNodes`, `GetNextWork`, `UpdateNode`, `ArchiveNode`, `UnarchiveNode`, `DeleteNode`, `WatchNode`, `UnwatchNode`.
+`CreateNode`, `GetNode`, `ListNodes`, `GetNextWork`, `UpdateNode`, `ArchiveNode`, `UnarchiveNode`, `LockNode`, `DeleteNode`, `WatchNode`, `UnwatchNode`.
 
 #### `CreateNode`
 
@@ -625,7 +642,7 @@ Steps:
    1. If no Node in the Product has the `id`, refuse with `invalid_reference`
    2. If that Node doesn't have the Parent Type of the value of `type`, refuse with `invalid_reference`
 6. Atomically:
-   1. Create a Node with a new `id`, the value of `type`, the Fields of the input, no watchers, and no archived mark. Set its `product` Field to the slug. Set each Field that the input doesn't name to the value that the Comments column of the Fields table gives, if the column gives one. Give each Output a new `id` (N7)
+   1. Create a Node with a new `id`, the value of `type`, the Fields of the input, no watchers, no archived mark, and no lock. Set its `product` Field to the slug. Set each Field that the input doesn't name to the value that the Comments column of the Fields table gives, if the column gives one. Give each Output a new `id` (N7)
    2. For each value of `parents`, create a Hierarchical Edge with a new `id`, from the new Node to the Parent. Give it the `priority` of the value, or the priority that G7 gives if the value has no `priority`
    3. Complete the write
 7. Return the Node
@@ -786,6 +803,22 @@ Steps:
 3. If the Node doesn't carry the archived mark, return the Node
 4. Atomically:
    1. Remove the archived mark from the Node
+   2. Complete the write
+5. Return the Node
+
+#### `LockNode`
+
+Input: as for `ArchiveNode`.
+
+Output: the `Node`.
+
+Steps:
+
+1. If no Node in the Product has the `id`, refuse with `not_found`
+2. If the version of the Node isn't the value of `version`, refuse with `version_conflict`
+3. If the Node is locked, return the Node
+4. Atomically:
+   1. Lock the Node
    2. Complete the write
 5. Return the Node
 
@@ -1078,9 +1111,10 @@ The table below gives each refusal that a check before step 1, a rule, or an ope
 | `cycle`                  | `CreateEdge`                                                                                      | the new Edge would form a cycle (Y1, Y2)                                                                      |
 | `parent_required`        | `DeleteEdge`                                                                                      | the Hierarchical Edge is the only Hierarchical Edge that points from its Tail Node (G3)                       |
 | `has_incoming_edges`     | `DeleteNode`                                                                                      | an Edge points to the Node                                                                                    |
-| `version_conflict`       | `UpdateNode`, `ArchiveNode`, `UnarchiveNode`, `DeleteNode`, `CreateEdge`, `UpdateEdge`, `DeleteEdge` | the version of the Node isn't the version in the input (V3)                                                   |
+| `version_conflict`       | `UpdateNode`, `ArchiveNode`, `UnarchiveNode`, `LockNode`, `DeleteNode`, `CreateEdge`, `UpdateEdge`, `DeleteEdge` | the version of the Node isn't the version in the input (V3)                                                   |
 | `status_is_derived`      | `UpdateNode`                                                                                      | the input sets the status of a Node that isn't a leaf (T1)                                                    |
 | `done_leaf_blocked`      | each operation that completes a write                                                             | after the write, a leaf whose status is `done` would be blocked (T6)                                          |
+| `lock_violation`         | each operation that completes a write                                                             | after the write, a locked Node would not be `done`, or would have a Child or a Prerequisite that isn't locked (L3) |
 | `priority_out_of_range`  | `CreateNode`, `CreateEdge`                                                                        | the largest priority of the other Hierarchical Edges to the Parent is 2^63 - 1 (G7)                          |
 | `changefeed_disabled`    | `Poll`, `Subscribe`                                                                               | Expose Changefeed is `false` (K3)                                                                             |
 | `change_out_of_range`    | `Poll`, `Subscribe`                                                                               | the start Change ID is higher than the latest Change ID of the Product                                        |

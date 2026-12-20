@@ -232,6 +232,38 @@ For example, a Task with no SubTasks is a leaf, so a client can set its status. 
   1. R would become `in_progress`
   2. R is a Prerequisite of C, and R would no longer be `done`, so C would be `done` and blocked. Nodoplex refuses the whole write. C, R, and S don't change
 
+## Locking
+
+A locked Node represents work that is finished for good. To lock a Node, a client sends a lock request. No request unlocks a Node. A new Node isn't locked. A client can lock a Node of any Type.
+
+Nodoplex locks a Node only if all of these are true:
+
+- the status of the Node is `done`
+- every Child of the Node is locked
+- every Prerequisite of the Node is locked
+
+Nodoplex counts every Child and every Prerequisite, archived or not. So a client locks a part of the graph from the bottom up: first the leaves, and then their Parents. Every descendant of a locked Node is locked.
+
+After Nodoplex locks a Node, these 3 conditions stay true. Nodoplex refuses any write after which a locked Node isn't `done`, or has a Child or a Prerequisite that isn't locked. Those writes include:
+
+- a write that sets the status of a locked leaf to `not_started` or `in_progress`
+- a write that creates a Node under a locked Parent, or creates a Hierarchical Edge to a locked Parent
+- a write that creates a Dependency Edge from a locked Dependent to a Node that isn't locked
+
+For example, Requirement R has 2 Tasks, A and B. A and B are leaves.
+
+1. A client sets A and B to `done`. The derived status of R becomes `done`.
+2. The client sends a lock request for R. Nodoplex refuses, because A and B aren't locked.
+3. The client locks A, then B, and then R.
+4. A client tries to create Task C under R. Nodoplex refuses, because R would have a Child that isn't locked.
+5. A client tries to set A to `in_progress`. Nodoplex refuses, because A is locked.
+
+A client can still make other writes to a locked Node. For example, a client can:
+
+- update its other Fields (e.g. its title, its Outputs)
+- archive it
+- delete the Edges that point from it, and delete it, as for any other Node
+
 ## Cycles
 
 Nodoplex refuses any write that would form a cycle of Nodes of either of these kinds:
@@ -345,6 +377,7 @@ Each of these writes produces exactly one Change Entry, however many Nodes and E
 - creating a Node
 - updating a Node so that at least one tracked Field changes value
 - archiving or unarchiving a Node
+- locking a Node
 - deleting a Node
 - creating an Edge
 - updating the priority of a Hierarchical Edge
@@ -392,6 +425,7 @@ The state of a Node consists of:
 - its tracked Fields
 - whether it carries the archived mark
 - whether it's archived
+- whether it's locked
 - the Edges that point from it
 
 The **version** of a Node is the Change ID of the newest Change Entry that changed the state of the Node. Each Node holds its version.
@@ -404,6 +438,7 @@ A Node in a change holds:
 - its watchers
 - whether it carries the archived mark
 - whether it's archived
+- whether it's locked
 
 The Node before the change holds these values as they were before the change, and the Node after the change holds them as they were after the change. The version of the Node after the change is the Change ID of the Change Entry.
 
@@ -419,7 +454,7 @@ By default, Nodoplex deletes old Change Entries:
 
 ## Node versions
 
-Nodoplex uses the version to prevent lost updates (i.e. 2 clients silently overwriting each other's changes). When a client updates, archives, unarchives, or deletes a Node, the client sends the version of the Node that the client last read. When a client creates, updates, or deletes an Edge, the client sends the version of the Tail Node that the client last read. If the version that the client sends isn't the current version of that Node, Nodoplex refuses the write.
+Nodoplex uses the version to prevent lost updates (i.e. 2 clients silently overwriting each other's changes). When a client updates, archives, unarchives, locks, or deletes a Node, the client sends the version of the Node that the client last read. When a client creates, updates, or deletes an Edge, the client sends the version of the Tail Node that the client last read. If the version that the client sends isn't the current version of that Node, Nodoplex refuses the write.
 
 - When a write changes the derived status of a Node, that Node gets a new version.
 - An update that names only untracked Fields doesn't have to send the version. If the client sends a version, Nodoplex checks the version in the same way. If the client sends no version, Nodoplex doesn't check for concurrent writes.
