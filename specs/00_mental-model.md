@@ -234,19 +234,20 @@ For example, a Task with no SubTasks is a leaf, so a client can set its status. 
 
 ## Locking
 
-A locked Node represents work that is finished for good. To lock a Node, a client sends a lock request. No request unlocks a Node. A new Node isn't locked. A client can lock a Node of any Type.
+A locked Node represents work that is settled for good: the work is done, or nobody wants it any more (the Node is archived). To lock a Node, a client sends a lock request. No request unlocks a Node. A new Node isn't locked. A client can lock a Node of any Type.
 
 Nodoplex locks a Node only if all of these are true:
 
-- the status of the Node is `done`
+- the status of the Node is `done`, or the Node is archived
 - every Child of the Node is locked
 - every Prerequisite of the Node is locked
 
 Nodoplex counts every Child and every Prerequisite, archived or not. So a client locks a part of the graph from the bottom up: first the leaves, and then their Parents. Every descendant of a locked Node is locked.
 
-After Nodoplex locks a Node, these 3 conditions stay true. Nodoplex refuses any write after which a locked Node isn't `done`, or has a Child or a Prerequisite that isn't locked. Those writes include:
+After Nodoplex locks a Node, these 3 conditions stay true. Nodoplex refuses any write after which a locked Node is neither `done` nor archived, or has a Child or a Prerequisite that isn't locked. Those writes include:
 
-- a write that sets the status of a locked leaf to `not_started` or `in_progress`
+- a write that sets the status of a locked leaf that isn't archived to `not_started` or `in_progress`
+- a write that unarchives a locked Node whose status isn't `done`
 - a write that creates a Node under a locked Parent, or creates a Hierarchical Edge to a locked Parent
 - a write that creates a Dependency Edge from a locked Dependent to a Node that isn't locked
 
@@ -257,6 +258,11 @@ For example, Requirement R has 2 Tasks, A and B. A and B are leaves.
 3. The client locks A, then B, and then R.
 4. A client tries to create Task C under R. Nodoplex refuses, because R would have a Child that isn't locked.
 5. A client tries to set A to `in_progress`. Nodoplex refuses, because A is locked.
+
+In another example, nobody wants Task D any more, and its status is `in_progress`:
+
+1. A client archives D, and then locks D. Nodoplex accepts, because D is archived.
+2. A client tries to unarchive D. Nodoplex refuses, because D would be neither `done` nor archived.
 
 A client can still make other writes to a locked Node. For example, a client can:
 

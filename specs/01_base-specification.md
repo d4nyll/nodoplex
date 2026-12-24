@@ -356,7 +356,7 @@ L1. Each Node is **locked** or isn't. `LockNode` locks a Node. No operation unlo
 
 L2. Each locked Node must meet each of these conditions:
 
-   - its status is `done`
+   - its status is `done`, or it is archived (A2)
    - each of its Children is locked
    - each of its Prerequisites is locked
 
@@ -1114,7 +1114,7 @@ The table below gives each refusal that a check before step 1, a rule, or an ope
 | `version_conflict`       | `UpdateNode`, `ArchiveNode`, `UnarchiveNode`, `LockNode`, `DeleteNode`, `CreateEdge`, `UpdateEdge`, `DeleteEdge` | the version of the Node isn't the version in the input (V3)                                                   |
 | `status_is_derived`      | `UpdateNode`                                                                                      | the input sets the status of a Node that isn't a leaf (T1)                                                    |
 | `done_leaf_blocked`      | each operation that completes a write                                                             | after the write, a leaf whose status is `done` would be blocked (T6)                                          |
-| `lock_violation`         | each operation that completes a write                                                             | after the write, a locked Node would not be `done`, or would have a Child or a Prerequisite that isn't locked (L3) |
+| `lock_violation`         | each operation that completes a write                                                             | after the write, a locked Node would be neither `done` nor archived, or would have a Child or a Prerequisite that isn't locked (L3) |
 | `priority_out_of_range`  | `CreateNode`, `CreateEdge`                                                                        | the largest priority of the other Hierarchical Edges to the Parent is 2^63 - 1 (G7)                          |
 | `changefeed_disabled`    | `Poll`, `Subscribe`                                                                               | Expose Changefeed is `false` (K3)                                                                             |
 | `change_out_of_range`    | `Poll`, `Subscribe`                                                                               | the start Change ID is higher than the latest Change ID of the Product                                        |
